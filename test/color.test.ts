@@ -63,3 +63,67 @@ test("linearisation switches formula at the sRGB threshold and is continuous", (
 test("luminance grows with every channel", () => {
   assert.ok(relativeLuminance(rgb("#202020")) < relativeLuminance(rgb("#303030")));
 });
+
+import { blend, parseHex, toHex } from "../src/color.js";
+
+test("blending at opacity 0 gives the background and at 1 gives the foreground", () => {
+  assert.deepEqual(blend(rgb("#ff0000"), 0, rgb("#0000ff")), { r: 0, g: 0, b: 1 });
+  assert.deepEqual(blend(rgb("#ff0000"), 1, rgb("#0000ff")), { r: 1, g: 0, b: 0 });
+});
+
+test("blending is clamped to the 0 to 1 opacity range", () => {
+  assert.deepEqual(blend(rgb("#ff0000"), 5, rgb("#0000ff")), { r: 1, g: 0, b: 0 });
+  assert.deepEqual(blend(rgb("#ff0000"), -2, rgb("#0000ff")), { r: 0, g: 0, b: 1 });
+});
+
+test("half opaque black over white is mid grey", () => {
+  assert.deepEqual(blend(rgb("#000000"), 0.5, rgb("#ffffff")), { r: 0.5, g: 0.5, b: 0.5 });
+});
+
+test("contrast of half opaque black text on white matches the independent reference", () => {
+  const effective = blend(rgb("#000000"), 0.5, rgb("#ffffff"));
+  assert.ok(Math.abs(contrastRatio(effective, rgb("#ffffff")) - 3.9766) < 0.001);
+});
+
+test("contrast of quarter opaque black text on white matches the independent reference", () => {
+  const effective = blend(rgb("#000000"), 0.25, rgb("#ffffff"));
+  assert.ok(Math.abs(contrastRatio(effective, rgb("#ffffff")) - 1.834) < 0.001);
+});
+
+const hexCases: [string, string, number][] = [
+  ["#ffffff", "#ffffff", 1],
+  ["ffffff", "#ffffff", 1],
+  ["#FFF", "#ffffff", 1],
+  ["#f00", "#ff0000", 1],
+  ["#f008", "#ff0000", 0x88 / 255],
+  ["#00ff0080", "#00ff00", 0x80 / 255],
+  ["  #123456  ", "#123456", 1],
+];
+for (const [input, hex, alpha] of hexCases) {
+  test(`parses ${JSON.stringify(input)}`, () => {
+    const parsed = parseHex(input);
+    assert.ok(parsed);
+    assert.equal(toHex(parsed.color), hex);
+    assert.ok(Math.abs(parsed.alpha - alpha) < 1e-9);
+  });
+}
+
+for (const bad of ["", "#", "#12", "#12345", "#1234567", "#gggggg", "red", "rgb(0,0,0)", "#ff ff ff"]) {
+  test(`rejects ${JSON.stringify(bad)} as a colour`, () => {
+    assert.equal(parseHex(bad), null);
+  });
+}
+
+test("toHex rounds to 8 bits and clamps out of range channels", () => {
+  assert.equal(toHex({ r: 0.5, g: 0, b: 1 }), "#8000ff");
+  assert.equal(toHex({ r: 2, g: -1, b: 0.2 }), "#ff0033");
+});
+
+test("toHex round-trips every grey level", () => {
+  for (let i = 0; i < 256; i++) {
+    const hex = `#${i.toString(16).padStart(2, "0").repeat(3)}`;
+    const parsed = parseHex(hex);
+    assert.ok(parsed);
+    assert.equal(toHex(parsed.color), hex);
+  }
+});
