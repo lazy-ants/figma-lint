@@ -88,7 +88,7 @@ The token is read from the `FIGMA_TOKEN` environment variable only, never from a
 | `empty-frames` | warn | Frames with no children that paint nothing. |
 | `duplicate-component-names` | warn | Two components or component sets with the same name. |
 
-`figma-lint explain <rule>` prints the details. Contrast uses the WCAG 2.x formula and is checked against reference values computed independently of this code.
+`figma-lint explain <rule>` prints the details. Contrast uses the WCAG 2.x formula and is checked against reference values computed independently of this code. Ratios are shown truncated, not rounded, to two decimals: a real ratio of 4.478 prints as 4.47, so a value just under a threshold never rounds up into a pass.
 
 ## Configure
 
