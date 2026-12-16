@@ -2,9 +2,10 @@ import type { ConfigSchema } from "../config.js";
 import type { Rule } from "../rule.js";
 import { defaultLayerNames } from "./default-layer-names.js";
 import { noAutoLayout } from "./no-auto-layout.js";
+import { offGridSpacing } from "./off-grid-spacing.js";
 
 /** Every built-in rule, in the order findings of the same node are reported. */
-export const allRules: Rule[] = [defaultLayerNames, noAutoLayout];
+export const allRules: Rule[] = [defaultLayerNames, noAutoLayout, offGridSpacing];
 
 export function ruleById(id: string): Rule | undefined {
   return allRules.find((rule) => rule.id === id);
