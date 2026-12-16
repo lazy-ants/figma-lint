@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-16
+
+First release.
+
+### Added
+
+- Ten rules: `low-contrast`, `default-layer-names`, `no-auto-layout`, `off-grid-spacing`, `raw-colors`, `unstyled-text`, `tiny-text`, `hidden-layers`, `empty-frames` and `duplicate-component-names`.
+- WCAG 2.x contrast with text opacity and translucent ancestor backgrounds, checked against independently computed reference ratios.
+- Command line: lint a saved file, stdin, a figma.com link or a file key. `rules`, `explain`, `--fail-on`, `--config`, `--file-key`.
+- Output as a text table, JSON, Markdown and SARIF 2.1.0. Every finding links to the layer in Figma when the file key is known.
+- `.figma-lint.json` with validation and suggestions for typos, layer-name globs, and `@lint-ignore` markers in layer names.
+- Live download with `FIGMA_TOKEN`: the token goes to `api.figma.com` only, redirects are refused, errors never contain it, with a timeout, a size cap and `Retry-After` handling for 429.
+- `figma-lint mcp`: a read-only MCP server over stdio, written against JSON-RPC 2.0 with no SDK. Tools: `audit_figma_file`, `explain_rule`, `check_contrast`.
+- A library entry point for use in scripts.
+
+### Known limits
+
+- Tested on hand-made fixtures only; not yet run against live Figma files or live MCP clients.
+- Contrast ignores shapes behind text that are siblings rather than parents, gradients and images.
