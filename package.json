@@ -1,0 +1,59 @@
+{
+  "name": "@lazy-ants/figma-lint",
+  "version": "0.1.0",
+  "description": "Design-quality linter for Figma files, with a CLI and a read-only MCP server",
+  "license": "MIT",
+  "author": "Lazy Ants",
+  "homepage": "https://github.com/lazy-ants/figma-lint#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lazy-ants/figma-lint.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lazy-ants/figma-lint/issues"
+  },
+  "keywords": [
+    "figma",
+    "design-system",
+    "lint",
+    "mcp",
+    "wcag",
+    "contrast",
+    "accessibility",
+    "design-tokens"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "figma-lint": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
