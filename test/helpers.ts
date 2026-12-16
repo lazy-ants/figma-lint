@@ -31,6 +31,7 @@ export function node(type: string, name: string, props: Props = {}, children?: F
 
 export const frame = (name: string, props: Props = {}, children: FigmaNode[] = []): FigmaNode => node("FRAME", name, props, children);
 export const group = (name: string, props: Props = {}, children: FigmaNode[] = []): FigmaNode => node("GROUP", name, props, children);
+export const ellipse = (name: string, props: Props = {}): FigmaNode => node("ELLIPSE", name, props);
 export const rect = (name: string, props: Props = {}): FigmaNode => node("RECTANGLE", name, props);
 export const text = (name: string, props: Props = {}): FigmaNode =>
   node("TEXT", name, { characters: name, style: { fontSize: 16, fontWeight: 400 }, fills: [solid("#000000")], ...props });

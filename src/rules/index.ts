@@ -1,8 +1,9 @@
 import type { ConfigSchema } from "../config.js";
 import type { Rule } from "../rule.js";
+import { defaultLayerNames } from "./default-layer-names.js";
 
 /** Every built-in rule, in the order findings of the same node are reported. */
-export const allRules: Rule[] = [];
+export const allRules: Rule[] = [defaultLayerNames];
 
 export function ruleById(id: string): Rule | undefined {
   return allRules.find((rule) => rule.id === id);
