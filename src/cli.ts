@@ -9,6 +9,8 @@ import { formatJson } from "./format/json.js";
 import { formatMarkdown } from "./format/markdown.js";
 import { formatSarif } from "./format/sarif.js";
 import { formatTable } from "./format/table.js";
+import { createMcpServer } from "./mcp/server.js";
+import { SERVER_INSTRUCTIONS, createTools } from "./mcp/tools.js";
 import { parseFigmaFile } from "./input.js";
 import { isFileKey, parseFigmaUrl } from "./link.js";
 import { allRules, configSchema, ruleById } from "./rules/index.js";
@@ -16,6 +18,8 @@ import { version } from "./version.js";
 
 export interface Io {
   readStdin(): Promise<string>;
+  /** The raw input stream, for the MCP server. */
+  input?: AsyncIterable<string | Uint8Array>;
   out(text: string): void;
   err(text: string): void;
   env: Record<string, string | undefined>;
@@ -37,6 +41,7 @@ export const HELP = `figma-lint ${"$VERSION"}: a design-quality linter for Figma
 Usage:
   figma-lint <figma link | file key>  Download the file from Figma and lint it. Needs FIGMA_TOKEN.
   figma-lint <file.json | ->        Lint a saved file (the JSON of GET /v1/files/:key). "-" reads stdin.
+  figma-lint mcp                    Run as an MCP server over stdio (read-only tools for AI assistants).
   figma-lint rules                  List the rules.
   figma-lint explain <rule>         Explain one rule and its options.
   figma-lint --help | --version
@@ -139,6 +144,17 @@ async function execute(argv: string[], io: Io): Promise<number> {
   }
   const [command, ...rest] = positionals;
   if (command === undefined) throw usageError("Nothing to lint. Pass a file, or use --help.");
+  if (command === "mcp") {
+    if (rest.length > 0) throw usageError("figma-lint mcp takes no arguments. Set FIGMA_TOKEN in the environment.");
+    const server = createMcpServer({
+      name: "figma-lint",
+      version: version(),
+      instructions: SERVER_INSTRUCTIONS,
+      tools: createTools({ token: io.env["FIGMA_TOKEN"], cwd: io.cwd, ...(io.fetch ? { fetch: io.fetch } : {}), ...(io.sleep ? { sleep: io.sleep } : {}) }),
+    });
+    await server.serve(io.input ?? (async function* () {})(), (line) => io.out(line));
+    return EXIT_OK;
+  }
   if (command === "rules") {
     io.out(rulesList());
     return EXIT_OK;

@@ -14,7 +14,7 @@ export function makeDir(): string {
   return mkdtempSync(join(tmpdir(), "figma-lint-cli-"));
 }
 
-export async function cli(argv: string[], options: { cwd?: string; stdin?: string; env?: Record<string, string>; fetch?: typeof fetch } = {}): Promise<Captured> {
+export async function cli(argv: string[], options: { cwd?: string; stdin?: string; env?: Record<string, string>; fetch?: typeof fetch; input?: AsyncIterable<string | Uint8Array> } = {}): Promise<Captured> {
   let out = "";
   let err = "";
   const io: Io = {
@@ -24,6 +24,7 @@ export async function cli(argv: string[], options: { cwd?: string; stdin?: strin
     env: options.env ?? {},
     cwd: options.cwd ?? makeDir(),
     sleep: async () => {},
+    ...(options.input ? { input: options.input } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
   };
   const code = await run(argv, io);

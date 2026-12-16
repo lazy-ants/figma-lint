@@ -9,6 +9,7 @@ async function readStdin(): Promise<string> {
 
 process.exitCode = await run(process.argv.slice(2), {
   readStdin,
+  input: process.stdin,
   out: (text) => void process.stdout.write(text),
   err: (text) => void process.stderr.write(text),
   env: process.env,
