@@ -26,7 +26,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "figma-lint": "dist/cli.js"
+    "figma-lint": "dist/bin.js"
   },
   "exports": {
     ".": {

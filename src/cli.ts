@@ -1,0 +1,167 @@
+import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { CONFIG_FILE, loadConfig } from "./config.js";
+import { lint } from "./engine.js";
+import { LintError } from "./errors.js";
+import { formatJson } from "./format/json.js";
+import { formatMarkdown } from "./format/markdown.js";
+import { formatSarif } from "./format/sarif.js";
+import { formatTable } from "./format/table.js";
+import { parseFigmaFile } from "./input.js";
+import { isFileKey } from "./link.js";
+import { allRules, configSchema, ruleById } from "./rules/index.js";
+import { version } from "./version.js";
+
+export interface Io {
+  readStdin(): Promise<string>;
+  out(text: string): void;
+  err(text: string): void;
+  env: Record<string, string | undefined>;
+  cwd: string;
+}
+
+export const EXIT_OK = 0;
+export const EXIT_FINDINGS = 1;
+export const EXIT_USAGE = 2;
+
+/** A local file larger than this is refused before it is read. */
+export const MAX_LOCAL_FILE_BYTES = 256 * 1024 * 1024;
+
+export const HELP = `figma-lint ${"$VERSION"}: a design-quality linter for Figma files
+
+Usage:
+  figma-lint <file.json | ->        Lint a saved file (the JSON of GET /v1/files/:key). "-" reads stdin.
+  figma-lint rules                  List the rules.
+  figma-lint explain <rule>         Explain one rule and its options.
+  figma-lint --help | --version
+
+Options:
+  --json                 Print JSON.
+  --markdown             Print Markdown.
+  --sarif                Print SARIF 2.1.0.
+  --config <path>        Config file (default: ${CONFIG_FILE} in the current directory, if present).
+  --fail-on <level>      Exit with 1 when there are findings at this level or above:
+                         error (default), warn or never.
+  --file-key <key>       Figma file key, to add links to Figma in the output.
+  -h, --help             Show this help.
+  -v, --version          Show the version.
+
+Exit codes: 0 clean, 1 findings at or above --fail-on, 2 usage or input error.
+`;
+
+const OPTIONS = {
+  json: { type: "boolean" },
+  markdown: { type: "boolean" },
+  sarif: { type: "boolean" },
+  config: { type: "string" },
+  "fail-on": { type: "string" },
+  "file-key": { type: "string" },
+  help: { type: "boolean", short: "h" },
+  version: { type: "boolean", short: "v" },
+} as const;
+
+type FailOn = "error" | "warn" | "never";
+
+function usageError(message: string): LintError {
+  return new LintError("invalid_input", message);
+}
+
+function rulesList(): string {
+  const width = Math.max(...allRules.map((r) => r.id.length));
+  const lines = allRules.map((r) => `${r.id.padEnd(width)}  ${r.severity.padEnd(5)}  ${r.summary}`);
+  return `${lines.join("\n")}\n`;
+}
+
+function explain(id: string): string {
+  const rule = ruleById(id);
+  if (!rule) {
+    throw usageError(`Unknown rule "${id}". Known: ${allRules.map((r) => r.id).join(", ")}.`);
+  }
+  const lines = [`${rule.id} (${rule.severity} by default)`, "", rule.summary, "", rule.docs];
+  const options = Object.entries(rule.options);
+  if (options.length > 0) {
+    lines.push("", "Options:");
+    for (const [name, spec] of options) lines.push(`  ${name} (default ${spec.default}): ${spec.description}`);
+  }
+  lines.push("", `Silence it for one layer by putting "@lint-ignore ${rule.id}" in the layer name, or turn it off in ${CONFIG_FILE}.`);
+  return `${lines.join("\n")}\n`;
+}
+
+function readLocalFile(path: string, cwd: string): string {
+  const full = resolve(cwd, path);
+  let size: number;
+  try {
+    size = statSync(full).size;
+  } catch (error) {
+    throw usageError(`Cannot read ${path}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : (error as Error).message}`);
+  }
+  if (size > MAX_LOCAL_FILE_BYTES) throw usageError(`${path} is ${Math.round(size / 1024 / 1024)} MB, over the limit of ${MAX_LOCAL_FILE_BYTES / 1024 / 1024} MB.`);
+  return readFileSync(full, "utf8");
+}
+
+/** Runs the command line. Returns the exit code and never calls process.exit. */
+export async function run(argv: string[], io: Io): Promise<number> {
+  try {
+    return await execute(argv, io);
+  } catch (error) {
+    if (error instanceof LintError) {
+      io.err(`figma-lint: ${error.message}\n`);
+      return EXIT_USAGE;
+    }
+    throw error;
+  }
+}
+
+async function execute(argv: string[], io: Io): Promise<number> {
+  let parsed;
+  try {
+    parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
+  } catch (error) {
+    throw usageError(`${(error as Error).message}. Try --help.`);
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    io.out(HELP.replace("$VERSION", version()));
+    return EXIT_OK;
+  }
+  if (values.version) {
+    io.out(`${version()}\n`);
+    return EXIT_OK;
+  }
+  const [command, ...rest] = positionals;
+  if (command === undefined) throw usageError("Nothing to lint. Pass a file, or use --help.");
+  if (command === "rules") {
+    io.out(rulesList());
+    return EXIT_OK;
+  }
+  if (command === "explain") {
+    if (rest.length !== 1) throw usageError("Usage: figma-lint explain <rule>");
+    io.out(explain(rest[0] as string));
+    return EXIT_OK;
+  }
+  if (rest.length > 0) throw usageError(`Unexpected argument "${rest[0]}". Pass one file.`);
+
+  const formats = [values.json, values.markdown, values.sarif].filter(Boolean).length;
+  if (formats > 1) throw usageError("Choose one of --json, --markdown and --sarif.");
+  const failOn = (values["fail-on"] ?? "error") as string;
+  if (failOn !== "error" && failOn !== "warn" && failOn !== "never") throw usageError(`--fail-on must be error, warn or never, not "${failOn}".`);
+  const fileKey = values["file-key"];
+  if (fileKey !== undefined && !isFileKey(fileKey)) throw usageError(`"${fileKey}" does not look like a Figma file key.`);
+
+  const config = loadConfig(configSchema(), values.config === undefined ? { cwd: io.cwd } : { cwd: io.cwd, path: values.config });
+  const text = command === "-" ? await io.readStdin() : readLocalFile(command, io.cwd);
+  const file = parseFigmaFile(text);
+  const result = lint(file, config, fileKey === undefined ? {} : { fileKey });
+  const meta = { ...(file.name ? { fileName: file.name } : {}), ...(fileKey ? { fileKey } : {}) };
+
+  io.out(values.json ? formatJson(result, meta) : values.markdown ? formatMarkdown(result, meta) : values.sarif ? formatSarif(result, meta, version()) : formatTable(result, meta));
+  return exitCodeFor(result.stats, failOn as FailOn);
+}
+
+export function exitCodeFor(stats: { errors: number; warnings: number }, failOn: FailOn): number {
+  if (failOn === "never") return EXIT_OK;
+  if (stats.errors > 0) return EXIT_FINDINGS;
+  if (failOn === "warn" && stats.warnings > 0) return EXIT_FINDINGS;
+  return EXIT_OK;
+}
