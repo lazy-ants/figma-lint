@@ -3,6 +3,16 @@ import { LintError } from "../errors.js";
 /** Newest first. The server answers with the client's version when it knows it, and with the newest otherwise. */
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
+/**
+ * Versions served in the modern form (revision 2026-07-28 and later): no initialize handshake, the version and the
+ * client capabilities travel in `params._meta` of every request. Older versions are served through `initialize`.
+ */
+export const MODERN_PROTOCOL_VERSIONS = ["2026-07-28"];
+
+export const META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
+export const META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
+export const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
+
 export const MAX_LINE_BYTES = 64 * 1024 * 1024;
 
 export const PARSE_ERROR = -32700;
@@ -10,6 +20,7 @@ export const INVALID_REQUEST = -32600;
 export const METHOD_NOT_FOUND = -32601;
 export const INVALID_PARAMS = -32602;
 export const INTERNAL_ERROR = -32603;
+export const UNSUPPORTED_PROTOCOL_VERSION = -32022;
 
 export interface McpTool {
   name: string;
@@ -38,8 +49,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function failure(id: Id | null, code: number, message: string): Response {
-  return { jsonrpc: "2.0", id, error: { code, message } };
+function failure(id: Id | null, code: number, message: string, data?: unknown): Response {
+  return { jsonrpc: "2.0", id, error: { code, message, ...(data === undefined ? {} : { data }) } };
 }
 
 function success(id: Id, result: unknown): Response {
@@ -47,8 +58,9 @@ function success(id: Id, result: unknown): Response {
 }
 
 /**
- * A minimal MCP server over JSON-RPC 2.0. It supports initialize, ping, tools/list and tools/call,
- * which is all a read-only tool server needs. It has no state between requests.
+ * A minimal MCP server over JSON-RPC 2.0. It supports initialize (older protocol versions), server/discover (revision
+ * 2026-07-28 and later), ping, tools/list and tools/call, which is all a read-only tool server needs.
+ * It has no state between requests: each request is judged on its own.
  */
 export function createMcpServer(options: McpServerOptions) {
   const tools = new Map(options.tools.map((tool) => [tool.name, tool]));
@@ -69,7 +81,36 @@ export function createMcpServer(options: McpServerOptions) {
     const params = message["params"];
     if (params !== undefined && !isObject(params)) return failure(id, INVALID_PARAMS, "params must be an object.");
 
+    // A request is in the modern form when it names its protocol version in `_meta`. `server/discover` only exists there.
+    const meta = params?.["_meta"];
+    const modern = isObject(meta) && META_PROTOCOL_VERSION in meta;
+    if (method === "server/discover" && !modern) {
+      return failure(id, INVALID_PARAMS, `server/discover needs params._meta with "${META_PROTOCOL_VERSION}" and "${META_CLIENT_CAPABILITIES}".`);
+    }
+    if (modern) {
+      const requested = meta[META_PROTOCOL_VERSION];
+      if (typeof requested !== "string") return failure(id, INVALID_PARAMS, `"${META_PROTOCOL_VERSION}" must be a string.`);
+      if (!MODERN_PROTOCOL_VERSIONS.includes(requested)) {
+        return failure(id, UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version", { supported: MODERN_PROTOCOL_VERSIONS, requested });
+      }
+      if (!isObject(meta[META_CLIENT_CAPABILITIES])) {
+        return failure(id, INVALID_PARAMS, `params._meta needs "${META_CLIENT_CAPABILITIES}" as an object (an empty object is allowed).`);
+      }
+    }
+    // Every result of the modern form carries resultType.
+    const done = (result: Record<string, unknown>): Response => success(id, modern ? { resultType: "complete", ...result } : result);
+
     switch (method) {
+      case "server/discover":
+        return success(id, {
+          resultType: "complete",
+          supportedVersions: MODERN_PROTOCOL_VERSIONS,
+          capabilities: { tools: { listChanged: false } },
+          ttlMs: 0,
+          cacheScope: "public",
+          ...(options.instructions ? { instructions: options.instructions } : {}),
+          _meta: { [META_SERVER_INFO]: { name: options.name, version: options.version } },
+        });
       case "initialize": {
         const asked = params?.["protocolVersion"];
         const chosen = typeof asked === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(asked) ? asked : (SUPPORTED_PROTOCOL_VERSIONS[0] as string);
@@ -83,7 +124,7 @@ export function createMcpServer(options: McpServerOptions) {
       case "ping":
         return success(id, {});
       case "tools/list":
-        return success(id, {
+        return done({
           tools: options.tools.map((tool) => ({
             name: tool.name,
             description: tool.description,
@@ -100,11 +141,11 @@ export function createMcpServer(options: McpServerOptions) {
         if (args !== undefined && !isObject(args)) return failure(id, INVALID_PARAMS, "arguments must be an object.");
         try {
           const text = await tool.run(args ?? {});
-          return success(id, { content: [{ type: "text", text }] });
+          return done({ content: [{ type: "text", text }] });
         } catch (error) {
           const text = error instanceof LintError ? error.message : "The tool failed with an unexpected error.";
           if (!(error instanceof LintError)) process.stderr.write(`figma-lint mcp: ${tool.name}: ${(error as Error).stack ?? String(error)}\n`);
-          return success(id, { content: [{ type: "text", text }], isError: true });
+          return done({ content: [{ type: "text", text }], isError: true });
         }
       }
       default:
