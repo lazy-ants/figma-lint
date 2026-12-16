@@ -1,6 +1,7 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { type FetchOptions, fetchFigmaFile } from "./api.js";
 import { CONFIG_FILE, loadConfig } from "./config.js";
 import { lint } from "./engine.js";
 import { LintError } from "./errors.js";
@@ -9,7 +10,7 @@ import { formatMarkdown } from "./format/markdown.js";
 import { formatSarif } from "./format/sarif.js";
 import { formatTable } from "./format/table.js";
 import { parseFigmaFile } from "./input.js";
-import { isFileKey } from "./link.js";
+import { isFileKey, parseFigmaUrl } from "./link.js";
 import { allRules, configSchema, ruleById } from "./rules/index.js";
 import { version } from "./version.js";
 
@@ -19,6 +20,9 @@ export interface Io {
   err(text: string): void;
   env: Record<string, string | undefined>;
   cwd: string;
+  /** Replaced in tests. */
+  fetch?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export const EXIT_OK = 0;
@@ -31,6 +35,7 @@ export const MAX_LOCAL_FILE_BYTES = 256 * 1024 * 1024;
 export const HELP = `figma-lint ${"$VERSION"}: a design-quality linter for Figma files
 
 Usage:
+  figma-lint <figma link | file key>  Download the file from Figma and lint it. Needs FIGMA_TOKEN.
   figma-lint <file.json | ->        Lint a saved file (the JSON of GET /v1/files/:key). "-" reads stdin.
   figma-lint rules                  List the rules.
   figma-lint explain <rule>         Explain one rule and its options.
@@ -46,6 +51,9 @@ Options:
   --file-key <key>       Figma file key, to add links to Figma in the output.
   -h, --help             Show this help.
   -v, --version          Show the version.
+
+The token is read from the FIGMA_TOKEN environment variable only, so it stays out of your shell history.
+It is sent to api.figma.com and nowhere else. A node-id in a link is ignored: the whole file is linted.
 
 Exit codes: 0 clean, 1 findings at or above --fail-on, 2 usage or input error.
 `;
@@ -150,13 +158,33 @@ async function execute(argv: string[], io: Io): Promise<number> {
   if (fileKey !== undefined && !isFileKey(fileKey)) throw usageError(`"${fileKey}" does not look like a Figma file key.`);
 
   const config = loadConfig(configSchema(), values.config === undefined ? { cwd: io.cwd } : { cwd: io.cwd, path: values.config });
-  const text = command === "-" ? await io.readStdin() : readLocalFile(command, io.cwd);
-  const file = parseFigmaFile(text);
-  const result = lint(file, config, fileKey === undefined ? {} : { fileKey });
-  const meta = { ...(file.name ? { fileName: file.name } : {}), ...(fileKey ? { fileKey } : {}) };
+  const target = classify(command, io.cwd);
+  let file;
+  let resolvedKey = fileKey;
+  if (target.kind === "remote") {
+    const token = io.env["FIGMA_TOKEN"];
+    if (token === undefined || token.trim() === "") throw usageError("Set the FIGMA_TOKEN environment variable to a Figma personal access token to lint a file from Figma.");
+    const fetchOptions: FetchOptions = { token, ...(io.fetch ? { fetch: io.fetch } : {}), ...(io.sleep ? { sleep: io.sleep } : {}) };
+    file = await fetchFigmaFile(target.fileKey, fetchOptions);
+    resolvedKey = target.fileKey;
+  } else {
+    file = parseFigmaFile(target.kind === "stdin" ? await io.readStdin() : readLocalFile(command, io.cwd));
+  }
+  const result = lint(file, config, resolvedKey === undefined ? {} : { fileKey: resolvedKey });
+  const meta = { ...(file.name ? { fileName: file.name } : {}), ...(resolvedKey ? { fileKey: resolvedKey } : {}) };
 
   io.out(values.json ? formatJson(result, meta) : values.markdown ? formatMarkdown(result, meta) : values.sarif ? formatSarif(result, meta, version()) : formatTable(result, meta));
   return exitCodeFor(result.stats, failOn as FailOn);
+}
+
+type Target = { kind: "stdin" } | { kind: "local" } | { kind: "remote"; fileKey: string };
+
+/** A link or a bare key is downloaded. An existing path, or anything else, is a local file. */
+function classify(command: string, cwd: string): Target {
+  if (command === "-") return { kind: "stdin" };
+  if (/^https?:\/\//i.test(command)) return { kind: "remote", fileKey: parseFigmaUrl(command).fileKey };
+  if (!existsSync(resolve(cwd, command)) && isFileKey(command)) return { kind: "remote", fileKey: command };
+  return { kind: "local" };
 }
 
 export function exitCodeFor(stats: { errors: number; warnings: number }, failOn: FailOn): number {
