@@ -1,4 +1,5 @@
 import { type LintConfig, emptyConfig } from "./config.js";
+import { parseIgnoreMarkers } from "./markers.js";
 import { compileGlob, matchesAny } from "./glob.js";
 import { deepLink } from "./link.js";
 import type { Rule, RuleContext } from "./rule.js";
@@ -29,28 +30,8 @@ interface IgnoreState {
 }
 
 const NO_IGNORE: IgnoreState = { all: false, rules: new Set() };
-const MARKER = /@lint-ignore(?:[ \t]+([a-z0-9-]+(?:[ \t]*,[ \t]*[a-z0-9-]+)*))?/gi;
 
-/**
- * Reads `@lint-ignore rule-a, rule-b` markers from a layer name. A marker without rule ids, or with
- * the id "all", ignores every rule. Unknown ids simply have no effect.
- */
-export function parseIgnoreMarkers(name: string): { all: boolean; rules: string[] } {
-  const result = { all: false, rules: [] as string[] };
-  for (const match of name.matchAll(MARKER)) {
-    const list = match[1];
-    if (list === undefined) {
-      result.all = true;
-      continue;
-    }
-    for (const id of list.split(",").map((s) => s.trim().toLowerCase())) {
-      if (id === "all") result.all = true;
-      else result.rules.push(id);
-    }
-  }
-  return result;
-}
-
+export { parseIgnoreMarkers };
 /** The effective level of a rule once the config is applied. */
 export function levelOf(rule: Rule, config: LintConfig): RuleLevel {
   return config.rules[rule.id] ?? rule.severity;

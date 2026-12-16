@@ -174,3 +174,18 @@ for (const [name, expected] of markerCases) {
     assert.deepEqual(parseIgnoreMarkers(name), expected);
   });
 }
+
+import { stripIgnoreMarkers } from "../src/markers.js";
+
+const stripCases: [string, string][] = [
+  ["Button", "Button"],
+  ["Button @lint-ignore", "Button"],
+  ["Button @lint-ignore low-contrast, tiny-text", "Button"],
+  ["@lint-ignore all Button", "Button"],
+  ["Icon  @lint-ignore x  Arrow", "Icon Arrow"],
+];
+for (const [input, expected] of stripCases) {
+  test(`strips markers from ${JSON.stringify(input)}`, () => {
+    assert.equal(stripIgnoreMarkers(input), expected);
+  });
+}
