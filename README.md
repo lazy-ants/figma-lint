@@ -135,6 +135,20 @@ The marker covers the layer and its children. Without rule ids it covers every r
 | `explain_rule` | Explain a rule, or list all rules. |
 | `check_contrast` | WCAG ratio for two hex colours, with AA/AAA verdicts. Needs no token. |
 
+### Protocol versions
+
+The server answers in two forms, chosen per request:
+
+- **Revision 2026-07-28 form.** A request that names its version in `params._meta` (`io.modelcontextprotocol/protocolVersion`, with `io.modelcontextprotocol/clientCapabilities`) is served without any handshake. `server/discover` returns the supported versions, the `tools` capability and the server identity (in `_meta`). `tools/list` and `tools/call` results carry `resultType: "complete"`. An unsupported version gets error `-32022` with the supported and requested versions.
+- **Earlier versions (2025-06-18, 2025-03-26, 2024-11-05).** The `initialize` and `notifications/initialized` flow works as before. A client that probes with `server/discover` first receives an error and falls back to `initialize`.
+
+What was checked: the 2026-07-28 behaviour above follows the official specification pages on versioning, the stdio transport, tools and the schema, which were read for this change. What was not checked:
+
+- No live MCP client has been used, in either form.
+- The result of `ping` in the 2026-07-28 form was not found in the pages that were read, so `ping` still returns an empty object in both forms.
+- Whether `notifications/initialized` exists in the 2026-07-28 form is not stated on the pages that were read. The server ignores notifications, as before.
+- `2025-11-25` is not in the list of versions accepted through `initialize`, because that version was not read; clients that name it fall back to the newest listed version.
+
 All tools are read-only and marked so. The server never writes to Figma. Layer names come from the file, so the report tells the model to treat them as data, and Markdown in names is escaped. A person who can edit a file can still put misleading text in it, so review what an assistant does after reading an untrusted file.
 
 ## As a library

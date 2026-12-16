@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- MCP server: requests in the revision 2026-07-28 form (version and client capabilities in `params._meta`), `server/discover`, `resultType` on results and error `-32022` for unsupported versions. The `initialize` flow is unchanged.
+
 ## [0.1.0] - 2026-12-16
 
 First release.
