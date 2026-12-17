@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { applyBaseline, createBaseline, parseBaseline } from "./baseline.js";
 import { type FetchOptions, fetchFigmaFile } from "./api.js";
 import { CONFIG_FILE, loadConfig } from "./config.js";
 import { lint } from "./engine.js";
@@ -53,6 +54,8 @@ Options:
   --config <path>        Config file (default: ${CONFIG_FILE} in the current directory, if present).
   --fail-on <level>      Exit with 1 when there are findings at this level or above:
                          error (default), warn or never.
+  --baseline <path>      Report only findings that are not in this baseline file.
+  --write-baseline <path>  Record the current findings in a baseline file and exit 0.
   --file-key <key>       Figma file key, to add links to Figma in the output.
   -h, --help             Show this help.
   -v, --version          Show the version.
@@ -70,6 +73,8 @@ const OPTIONS = {
   config: { type: "string" },
   "fail-on": { type: "string" },
   "file-key": { type: "string" },
+  baseline: { type: "string" },
+  "write-baseline": { type: "string" },
   help: { type: "boolean", short: "h" },
   version: { type: "boolean", short: "v" },
 } as const;
@@ -173,6 +178,14 @@ async function execute(argv: string[], io: Io): Promise<number> {
   const fileKey = values["file-key"];
   if (fileKey !== undefined && !isFileKey(fileKey)) throw usageError(`"${fileKey}" does not look like a Figma file key.`);
 
+  const writeBaseline = values["write-baseline"];
+  if (writeBaseline !== undefined) {
+    if (values.baseline !== undefined || formats > 0) throw usageError("--write-baseline cannot be combined with --baseline, --json, --markdown or --sarif.");
+    if (resolve(io.cwd, writeBaseline) === resolve(io.cwd, command)) throw usageError("--write-baseline must not overwrite the file being linted.");
+  }
+  // Read before any download, so a broken baseline fails fast.
+  const baseline = values.baseline === undefined ? undefined : parseBaseline(readLocalFile(values.baseline, io.cwd), values.baseline);
+
   const config = loadConfig(configSchema(), values.config === undefined ? { cwd: io.cwd } : { cwd: io.cwd, path: values.config });
   const target = classify(command, io.cwd);
   let file;
@@ -186,7 +199,23 @@ async function execute(argv: string[], io: Io): Promise<number> {
   } else {
     file = parseFigmaFile(target.kind === "stdin" ? await io.readStdin() : readLocalFile(command, io.cwd));
   }
-  const result = lint(file, config, resolvedKey === undefined ? {} : { fileKey: resolvedKey });
+  let result = lint(file, config, resolvedKey === undefined ? {} : { fileKey: resolvedKey });
+  if (writeBaseline !== undefined) {
+    const next = createBaseline(result.findings);
+    try {
+      writeFileSync(resolve(io.cwd, writeBaseline), `${JSON.stringify(next, null, 2)}\n`);
+    } catch (error) {
+      throw usageError(`Cannot write ${writeBaseline}: ${(error as Error).message}`);
+    }
+    io.out(`Recorded ${next.findings.length} finding(s) in ${writeBaseline}.\n`);
+    return EXIT_OK;
+  }
+  if (baseline) {
+    const filtered = applyBaseline(result, baseline);
+    result = filtered.result;
+    // On stderr, so that the report on stdout stays machine readable.
+    io.err(`figma-lint: ${filtered.suppressed} known finding(s) hidden by the baseline.\n`);
+  }
   const meta = { ...(file.name ? { fileName: file.name } : {}), ...(resolvedKey ? { fileKey: resolvedKey } : {}) };
 
   io.out(values.json ? formatJson(result, meta) : values.markdown ? formatMarkdown(result, meta) : values.sarif ? formatSarif(result, meta, version()) : formatTable(result, meta));

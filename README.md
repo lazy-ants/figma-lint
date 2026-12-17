@@ -57,6 +57,8 @@ figma-lint mcp                       Run as an MCP server over stdio
 | --- | --- |
 | `--json`, `--markdown`, `--sarif` | Machine-readable output. The default is a plain text table. |
 | `--fail-on error\|warn\|never` | Exit with 1 at this level or above. Default `error`. |
+| `--baseline <path>` | Report only findings that are not in the baseline file. |
+| `--write-baseline <path>` | Record the current findings and exit 0. |
 | `--config <path>` | Config file. Default `.figma-lint.json` in the current directory, if it exists. |
 | `--file-key <key>` | Add links to Figma when linting a saved file. |
 
@@ -72,6 +74,17 @@ The token is read from the `FIGMA_TOKEN` environment variable only, never from a
     FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
     FIGMA_FILE_URL: https://www.figma.com/design/<file key>/<name>
 ```
+
+### Adopting it on an existing file
+
+A file that has been in use for a while will have many findings. Record them once, commit the file, and let the check fail only on new ones:
+
+```
+figma-lint <file> --write-baseline figma-lint.baseline.json
+figma-lint <file> --baseline figma-lint.baseline.json
+```
+
+A finding is identified by its rule and node id, so renaming or moving a layer does not bring it back. The flip side: a recorded layer stays hidden for that rule even if it gets worse, for example a lower contrast ratio. The number of hidden findings is printed on stderr. Write the baseline again after fixing things, so they cannot slip back. The baseline applies to the command line, not to the MCP server.
 
 ## Rules
 
