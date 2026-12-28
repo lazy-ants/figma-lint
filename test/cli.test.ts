@@ -235,3 +235,34 @@ test("an absolute path ignores the working directory", async () => {
   const path = write(dir, "f.json", dirtyFile());
   assert.equal((await cli([path], { cwd: makeDir() })).code, 1);
 });
+
+test("--node limits the report to one layer, in either spelling", async () => {
+  const dir = makeDir();
+  const f = dirtyFile();
+  const hello = f.document.children?.[0]?.children?.[0]?.children?.[0]?.id as string;
+  const path = write(dir, "f.json", f);
+  for (const id of [hello, hello.replace(":", "-")]) {
+    const r = await cli([path, "--json", "--node", id], { cwd: dir });
+    assert.equal(r.code, 1);
+    const findings = JSON.parse(r.out).findings as { nodeId: string }[];
+    assert.ok(findings.length > 0 && findings.every((x) => x.nodeId === hello));
+  }
+});
+
+test("--node with a malformed or unknown id exits 2", async () => {
+  const dir = makeDir();
+  const path = write(dir, "f.json", dirtyFile());
+  const malformed = await cli([path, "--node", "Checkout"], { cwd: dir });
+  assert.equal(malformed.code, 2);
+  assert.match(malformed.err, /does not look like a Figma node id/);
+  const unknown = await cli([path, "--node", "99-99"], { cwd: dir });
+  assert.equal(unknown.code, 2);
+  assert.match(unknown.err, /no layer with the id 99:99/);
+});
+
+test("--node cannot be combined with --write-baseline", async () => {
+  const dir = makeDir();
+  const r = await cli([write(dir, "f.json", dirtyFile()), "--node", "1-2", "--write-baseline", "b.json"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.match(r.err, /cannot be combined with --node/);
+});

@@ -42,6 +42,15 @@ export function parseFigmaUrl(input: string): FigmaTarget {
   return target;
 }
 
+/** A node id as written in a link (1-2) or by the API (1:2), in API form. Ids inside instances look like I1:2;3:4. */
+export function parseNodeId(text: string): string {
+  const id = text.trim().replace(/-/g, ":");
+  if (!/^I?\d+:\d+(;\d+:\d+)*$/.test(id)) {
+    throw new LintError("invalid_input", `"${text}" does not look like a Figma node id such as 12:34 or 12-34.`);
+  }
+  return id;
+}
+
 /** A link that opens the node in Figma. Colons in the node id become dashes, as Figma writes them. */
 export function deepLink(fileKey: string, nodeId: string): string {
   if (!isFileKey(fileKey)) {

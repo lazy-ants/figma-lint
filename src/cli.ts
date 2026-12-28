@@ -13,7 +13,7 @@ import { formatTable } from "./format/table.js";
 import { createMcpServer } from "./mcp/server.js";
 import { SERVER_INSTRUCTIONS, createTools } from "./mcp/tools.js";
 import { parseFigmaFile } from "./input.js";
-import { isFileKey, parseFigmaUrl } from "./link.js";
+import { isFileKey, parseFigmaUrl, parseNodeId } from "./link.js";
 import { allRules, configSchema, ruleById } from "./rules/index.js";
 import { version } from "./version.js";
 
@@ -56,12 +56,14 @@ Options:
                          error (default), warn or never.
   --baseline <path>      Report only findings that are not in this baseline file.
   --write-baseline <path>  Record the current findings in a baseline file and exit 0.
+  --node <id>            Report only on this layer and what is inside it. Takes the node-id of a
+                         link (12-34) or the id from the API (12:34).
   --file-key <key>       Figma file key, to add links to Figma in the output.
   -h, --help             Show this help.
   -v, --version          Show the version.
 
 The token is read from the FIGMA_TOKEN environment variable only, so it stays out of your shell history.
-It is sent to api.figma.com and nowhere else. A node-id in a link is ignored: the whole file is linted.
+It is sent to api.figma.com and nowhere else. A node-id in a link is ignored; use --node.
 
 Exit codes: 0 clean, 1 findings at or above --fail-on, 2 usage or input error.
 `;
@@ -73,6 +75,7 @@ const OPTIONS = {
   config: { type: "string" },
   "fail-on": { type: "string" },
   "file-key": { type: "string" },
+  node: { type: "string" },
   baseline: { type: "string" },
   "write-baseline": { type: "string" },
   help: { type: "boolean", short: "h" },
@@ -178,9 +181,12 @@ async function execute(argv: string[], io: Io): Promise<number> {
   const fileKey = values["file-key"];
   if (fileKey !== undefined && !isFileKey(fileKey)) throw usageError(`"${fileKey}" does not look like a Figma file key.`);
 
+  const nodeId = values.node === undefined ? undefined : parseNodeId(values.node);
+
   const writeBaseline = values["write-baseline"];
   if (writeBaseline !== undefined) {
     if (values.baseline !== undefined || formats > 0) throw usageError("--write-baseline cannot be combined with --baseline, --json, --markdown or --sarif.");
+    if (nodeId !== undefined) throw usageError("--write-baseline records the whole file and cannot be combined with --node.");
     if (resolve(io.cwd, writeBaseline) === resolve(io.cwd, command)) throw usageError("--write-baseline must not overwrite the file being linted.");
   }
   // Read before any download, so a broken baseline fails fast.
@@ -199,7 +205,7 @@ async function execute(argv: string[], io: Io): Promise<number> {
   } else {
     file = parseFigmaFile(target.kind === "stdin" ? await io.readStdin() : readLocalFile(command, io.cwd));
   }
-  let result = lint(file, config, resolvedKey === undefined ? {} : { fileKey: resolvedKey });
+  let result = lint(file, config, { ...(resolvedKey === undefined ? {} : { fileKey: resolvedKey }), ...(nodeId === undefined ? {} : { nodeId }) });
   if (writeBaseline !== undefined) {
     const next = createBaseline(result.findings);
     try {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LintError } from "../src/errors.js";
-import { deepLink, isFileKey, parseFigmaUrl } from "../src/link.js";
+import { deepLink, isFileKey, parseFigmaUrl, parseNodeId } from "../src/link.js";
 
 const KEY = "AbCdEf1234567890abcdEF";
 
@@ -64,4 +64,16 @@ test("a deep link refuses a bad file key", () => {
 test("a deep link round-trips through the URL parser", () => {
   const target = parseFigmaUrl(deepLink(KEY, "100:200"));
   assert.deepEqual(target, { fileKey: KEY, nodeId: "100:200" });
+});
+
+test("parseNodeId reads both spellings and ids inside instances", () => {
+  assert.equal(parseNodeId("12-34"), "12:34");
+  assert.equal(parseNodeId(" 12:34 "), "12:34");
+  assert.equal(parseNodeId("I12-34;56-78"), "I12:34;56:78");
+});
+
+test("parseNodeId refuses anything else", () => {
+  for (const bad of ["", "12", "12:", "a:b", "12:34;", "12:34 56", "Checkout"]) {
+    assert.throws(() => parseNodeId(bad), /does not look like a Figma node id/, bad);
+  }
 });

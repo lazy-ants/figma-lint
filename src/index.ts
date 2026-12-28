@@ -5,7 +5,7 @@ export type { LintConfig } from "./config.js";
 export { LintError } from "./errors.js";
 export { parseFigmaFile, validateFigmaFile } from "./input.js";
 export { contrastRatio, relativeLuminance, blend, parseHex, toHex } from "./color.js";
-export { deepLink, parseFigmaUrl } from "./link.js";
+export { deepLink, parseFigmaUrl, parseNodeId } from "./link.js";
 export { allRules, configSchema, ruleById } from "./rules/index.js";
 export type { Rule } from "./rule.js";
 export { formatJson } from "./format/json.js";

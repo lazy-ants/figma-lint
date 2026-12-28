@@ -60,11 +60,22 @@ figma-lint mcp                       Run as an MCP server over stdio
 | `--baseline <path>` | Report only findings that are not in the baseline file. |
 | `--write-baseline <path>` | Record the current findings and exit 0. |
 | `--config <path>` | Config file. Default `.figma-lint.json` in the current directory, if it exists. |
+| `--node <id>` | Report only on this layer and what is inside it. |
 | `--file-key <key>` | Add links to Figma when linting a saved file. |
 
 Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage, input or API error.
 
 The token is read from the `FIGMA_TOKEN` environment variable only, never from an argument, so it stays out of shell history and process lists. It is sent to `api.figma.com` and nowhere else, redirects are refused, and it is removed from every error message.
+
+### One screen instead of the whole file
+
+Copy a link to the layer in Figma and pass its `node-id` (`12-34`, or `12:34` as the API writes it):
+
+```
+figma-lint <file> --node 12-34
+```
+
+The rest of the file is still read, so a background, an ignore marker or a component name outside the layer keeps counting. A component whose name is already used elsewhere is reported on the later one in the file, which may be outside the layer. An id that is not in the file is an error, not a clean result.
 
 ### In CI
 
@@ -144,7 +155,7 @@ The marker covers the layer and its children. Without rule ids it covers every r
 
 | Tool | What it does |
 | --- | --- |
-| `audit_figma_file` | Download a file by link or key and return a Markdown report with a link per finding. `max_findings` limits the list (errors first). |
+| `audit_figma_file` | Download a file by link or key and return a Markdown report with a link per finding. `node` limits it to one layer, `max_findings` limits the list (errors first). |
 | `explain_rule` | Explain a rule, or list all rules. |
 | `check_contrast` | WCAG ratio for two hex colours, with AA/AAA verdicts. Needs no token. |
 
@@ -178,13 +189,13 @@ console.log(formatMarkdown(result, { fileName: file.name }));
 
 Please read these before you rely on it.
 
-- **Tested on hand-made fixtures only.** The 590+ tests use files written by hand to follow the documented shape of the REST API response. The tool has **not** been run against a live Figma file, and the MCP server has **not** been tried with a live MCP client. The MCP protocol layer is tested with simulated messages and a real child process over stdio. If a real file or client behaves differently, please open an issue with the details.
+- **Tested on hand-made fixtures only.** The 650+ tests use files written by hand to follow the documented shape of the REST API response. The tool has **not** been run against a live Figma file, and the MCP server has **not** been tried with a live MCP client. The MCP protocol layer is tested with simulated messages and a real child process over stdio. If a real file or client behaves differently, please open an issue with the details.
 - **Contrast looks at ancestors only.** The background is built from the solid fills of a text layer's parents, over the page background. A rectangle placed *behind* the text as a sibling is not seen, and text over a gradient or image is not judged. The rule stays silent when it cannot know the background, so a clean result is not proof of accessibility.
 - **Blending is done on sRGB values**, the way design tools do it. Blend modes other than normal, and effects such as shadows, are ignored.
 - **Styles and variables are checked by reference, not by value.** A layer with a style or a bound variable counts as tokenised. The tool does not check that the style is the right one, or that it still exists in the library.
 - **Instances are checked as they appear in the response.** Overrides that the API does not send are not seen.
 - **It reads the whole file in memory.** Files over 200 MB are refused. The walk is iterative, so deep trees are fine.
-- A node-id in a link is ignored: the whole file is linted.
+- The node-id inside a link is ignored: the whole file is linted unless you pass `--node`. The whole file is downloaded either way.
 - Figma can change the REST API. Fields this tool reads are optional in the model, and a missing field means "not checked", not "failed".
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

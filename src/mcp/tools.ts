@@ -5,7 +5,7 @@ import { lint } from "../engine.js";
 import { LintError } from "../errors.js";
 import { formatMarkdown } from "../format/markdown.js";
 import { sortFindings } from "../format/shared.js";
-import { isFileKey, parseFigmaUrl } from "../link.js";
+import { isFileKey, parseFigmaUrl, parseNodeId } from "../link.js";
 import { isLargeText } from "../rules/low-contrast.js";
 import { allRules, configSchema, ruleById } from "../rules/index.js";
 import type { McpTool } from "./server.js";
@@ -59,6 +59,7 @@ export function createTools(env: ToolEnv): McpTool[] {
       type: "object",
       properties: {
         file: { type: "string", description: "A figma.com link or a Figma file key." },
+        node: { type: "string", description: "Report only on this layer and what is inside it: the node-id of a link (12-34) or an API id (12:34). Without it the whole file is checked, even when the link has a node-id." },
         max_findings: { type: "integer", minimum: 1, maximum: HARD_MAX_FINDINGS, description: `Most findings to list, errors first. Default ${DEFAULT_MAX_FINDINGS}.` },
       },
       required: ["file"],
@@ -66,13 +67,15 @@ export function createTools(env: ToolEnv): McpTool[] {
     },
     async run(args) {
       const key = fileKeyFrom(str(args, "file", true));
+      const node = str(args, "node");
+      const nodeId = node === undefined ? undefined : parseNodeId(node);
       const limit = Math.floor(num(args, "max_findings", 1, HARD_MAX_FINDINGS) ?? DEFAULT_MAX_FINDINGS);
       if (!env.token || env.token.trim() === "") {
         throw new LintError("invalid_input", "FIGMA_TOKEN is not set for this MCP server. Add a Figma personal access token to the server's env and restart it.");
       }
       const config = loadConfig(configSchema(), { cwd: env.cwd });
       const file = await fetchFigmaFile(key, { token: env.token, ...(env.fetch ? { fetch: env.fetch } : {}), ...(env.sleep ? { sleep: env.sleep } : {}) });
-      const result = lint(file, config, { fileKey: key });
+      const result = lint(file, config, { fileKey: key, ...(nodeId === undefined ? {} : { nodeId }) });
       const sorted = sortFindings(result.findings);
       const shown = { findings: sorted.slice(0, limit), stats: result.stats };
       const report = formatMarkdown(shown, { ...(file.name ? { fileName: file.name } : {}), fileKey: key });

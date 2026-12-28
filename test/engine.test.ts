@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { emptyConfig } from "../src/config.js";
 import { levelOf, lint, parseIgnoreMarkers, resolveOptions } from "../src/engine.js";
 import type { Rule } from "../src/rule.js";
-import { file, frame, page, rect, resetIds, text } from "./helpers.js";
+import { duplicateComponentNames } from "../src/rules/duplicate-component-names.js";
+import { lowContrast } from "../src/rules/low-contrast.js";
+import { component, file, frame, page, rect, resetIds, solid, text } from "./helpers.js";
 
 /** A rule that flags every node whose name starts with "bad". */
 const badNames: Rule = {
@@ -189,3 +191,41 @@ for (const [input, expected] of stripCases) {
     assert.equal(stripIgnoreMarkers(input), expected);
   });
 }
+
+/** Ids: page 9:1, "bad outer" 9:2 with "bad inner" 9:3 and its rectangle 9:4, then "bad other" 9:5. */
+function scoped(outerName = "bad outer") {
+  const inner = frame("bad inner", { id: "9:3" }, [rect("r", { id: "9:4" })]);
+  return file([page("P", [frame(outerName, { id: "9:2" }, [inner]), rect("bad other", { id: "9:5" })], { id: "9:1" })]);
+}
+const idsIn = (nodeId: string, f = scoped()) => lint(f, emptyConfig(), { rules: [badNames, otherRule], nodeId });
+
+test("nodeId limits findings and the layer count to a node and what is inside it", () => {
+  const { findings, stats } = idsIn("9:3");
+  assert.deepEqual(findings.map((f) => f.nodeId), ["9:3", "9:4"]);
+  assert.deepEqual(stats, { nodes: 2, errors: 1, warnings: 1, byRule: { "bad-names": 1, other: 1 } });
+  assert.deepEqual(findings[0]?.path, ["P", "bad outer", "bad inner"]);
+});
+
+test("nodeId can be a page or a single layer", () => {
+  assert.equal(idsIn("9:1").findings.length, 5);
+  assert.deepEqual(idsIn("9:5").findings.map((f) => f.nodeId), ["9:5", "9:5"]);
+});
+
+test("an ignore marker outside the selected node still applies", () => {
+  assert.equal(idsIn("9:3", scoped("outer @lint-ignore bad-names")).stats.warnings, 0);
+});
+
+test("a nodeId that is not in the file is an error, not a clean result", () => {
+  assert.throws(() => idsIn("9:99"), /no layer with the id 9:99/);
+});
+
+test("the selected text is judged on a background outside the selection", () => {
+  const label = text("Label", { id: "9:7", fills: [solid("#ffffff")] });
+  const f = file([page("P", [frame("Dark", { fills: [solid("#000000")] }, [label])])]);
+  assert.equal(lint(f, emptyConfig(), { rules: [lowContrast], nodeId: "9:7" }).findings.length, 0);
+});
+
+test("a duplicate name is found when the first component is outside the selection", () => {
+  const f = file([page("P", [component("Button", { id: "9:1" }), component("Button", { id: "9:2" })])]);
+  assert.equal(lint(f, emptyConfig(), { rules: [duplicateComponentNames], nodeId: "9:2" }).findings.length, 1);
+});

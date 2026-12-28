@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - MCP server: requests in the revision 2026-07-28 form (version and client capabilities in `params._meta`), `server/discover`, `resultType` on results and error `-32022` for unsupported versions. The `initialize` flow is unchanged.
 - `--baseline` and `--write-baseline`, to fail only on new findings.
+- `--node <id>`, and `node` in the MCP tool `audit_figma_file`, to report on one layer and what is inside it.
 
 ### Fixed
 

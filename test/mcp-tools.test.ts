@@ -235,3 +235,13 @@ test("`figma-lint mcp` takes no extra arguments", async () => {
   assert.equal(r.code, 2);
   assert.match(r.err, /takes no arguments/);
 });
+
+test("audit_figma_file reports on one layer when node is given, and refuses a malformed one before any request", async () => {
+  const { fetch, calls } = stubFetch(dirtyFile());
+  const bad = await harness({ fetch })("audit_figma_file", { file: KEY, node: "Home" });
+  assert.equal(bad.isError, true);
+  assert.equal(calls.length, 0);
+  const r = await harness({ fetch })("audit_figma_file", { file: KEY, node: "1-1" });
+  assert.equal(r.isError, false);
+  assert.match(r.text, /in 1 layer\./);
+});

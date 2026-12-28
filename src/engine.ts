@@ -1,6 +1,7 @@
 import { type LintConfig, emptyConfig } from "./config.js";
 import { parseIgnoreMarkers } from "./markers.js";
 import { compileGlob, matchesAny } from "./glob.js";
+import { LintError } from "./errors.js";
 import { deepLink } from "./link.js";
 import type { Rule, RuleContext } from "./rule.js";
 import { allRules } from "./rules/index.js";
@@ -10,6 +11,11 @@ import type { Finding, FigmaFile, RuleLevel, Severity } from "./types.js";
 export interface LintOptions {
   /** When set, findings carry a deep link into Figma. */
   fileKey?: string;
+  /**
+   * Report only on the node with this id (API form, 1:2) and what is inside it. The rest of the file is still read,
+   * so backgrounds, ignore markers and duplicate names from outside keep counting.
+   */
+  nodeId?: string;
   /** Defaults to every built-in rule. */
   rules?: Rule[];
 }
@@ -49,6 +55,10 @@ export function lint(file: FigmaFile, config: LintConfig = emptyConfig(), option
   const stats: LintResult["stats"] = { nodes: 0, errors: 0, warnings: 0, byRule: {} };
   const ignoreGlobs = config.ignore.map(compileGlob);
   const ignoreStates = new WeakMap<Visit, IgnoreState>();
+  /** Every visit in scope; not used when the whole file is linted. */
+  const selected = new WeakSet<Visit>();
+  const inScope = (visit: Visit): boolean => options.nodeId === undefined || selected.has(visit);
+  let found = options.nodeId === undefined;
   const stateStore = new Map<string, unknown>();
 
   const isIgnored = (visit: Visit, ruleId: string): boolean => {
@@ -64,7 +74,7 @@ export function lint(file: FigmaFile, config: LintConfig = emptyConfig(), option
       file,
       options: ruleOptions,
       report(visit, message) {
-        if (isIgnored(visit, rule.id)) return;
+        if (!inScope(visit) || isIgnored(visit, rule.id)) return;
         const finding: Finding = {
           rule: rule.id,
           severity,
@@ -88,7 +98,11 @@ export function lint(file: FigmaFile, config: LintConfig = emptyConfig(), option
   }
 
   for (const visit of walk(file.document)) {
-    stats.nodes++;
+    if (options.nodeId !== undefined && (visit.node.id === options.nodeId || (visit.parent && selected.has(visit.parent)))) {
+      selected.add(visit);
+      found = true;
+    }
+    if (inScope(visit)) stats.nodes++;
     const inherited = visit.parent ? (ignoreStates.get(visit.parent) ?? NO_IGNORE) : NO_IGNORE;
     const markers = parseIgnoreMarkers(visit.node.name);
     const byGlob = matchesAny(ignoreGlobs, visit.node.name);
@@ -103,6 +117,7 @@ export function lint(file: FigmaFile, config: LintConfig = emptyConfig(), option
       rule.check(visit, contexts.get(rule.id) as RuleContext);
     }
   }
+  if (!found) throw new LintError("invalid_input", `The file has no layer with the id ${options.nodeId}.`);
   for (const rule of rules) rule.finish?.(contexts.get(rule.id) as RuleContext);
 
   return { findings, stats };
