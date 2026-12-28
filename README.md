@@ -90,7 +90,7 @@ A finding is identified by its rule and node id, so renaming or moving a layer d
 
 | Rule | Default | What it flags |
 | --- | --- | --- |
-| `low-contrast` | error | Text below WCAG 2.x contrast: 4.5:1, or 3:1 for large text. Accounts for text opacity and translucent backgrounds. |
+| `low-contrast` | error | Text below WCAG 2.x contrast: 4.5:1, or 3:1 for large text. Accounts for stacked fills, layer opacity and translucent backgrounds. |
 | `default-layer-names` | warn | Layers still named `Frame 12`, `Rectangle 3`, `Group 5` and so on. |
 | `no-auto-layout` | warn | Frames with two or more children and no auto layout. |
 | `off-grid-spacing` | warn | Gap or padding that is not a multiple of 4. |

@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - MCP server: requests in the revision 2026-07-28 form (version and client capabilities in `params._meta`), `server/discover`, `resultType` on results and error `-32022` for unsupported versions. The `initialize` flow is unchanged.
+- `--baseline` and `--write-baseline`, to fail only on new findings.
+
+### Fixed
+
+- `low-contrast` used only the top fill of a layer, so a translucent tint over an opaque fill was judged as if the page showed through: white text on a near-black card was reported as 1.00:1. All fills are composited now.
+- `low-contrast` applied the opacity of a layer to its text but not to an opaque card inside it, and counted it twice for text on the layer's own fill. Opacity now fades a layer together with its content, as Figma draws it.
 
 ## [0.1.0] - 2026-12-16
 

@@ -196,3 +196,42 @@ test("an INSTANCE ancestor with a fill is used as the background", () => {
   const tree = node("INSTANCE", "Card", { fills: [solid("#000000")] }, [t("#000000")]);
   assert.equal(run(rule, [tree]).length, 1);
 });
+
+/** Colours as printed in the finding, or null when the text passes. */
+const colours = (tree: Parameters<typeof run>[1][number]): string | null => /\(.*? on .*?\)/.exec(run(rule, [tree])[0]?.message ?? "")?.[0] ?? null;
+
+test("a translucent fill on top of an opaque one of the same layer tints it, not the page", () => {
+  const fills = [solid("#000000"), solid("#ffffff", { opacity: 0.1 })];
+  assert.equal(colours(frame("Dark card", { fills }, [t("#ffffff")])), null);
+  assert.equal(colours(frame("Dark card", { fills }, [t("#000000")])), "(#000000 on #1a1a1a)");
+});
+
+test("stacked translucent fills of a text layer add up", () => {
+  const half = solid("#000000", { opacity: 0.5 });
+  assert.equal(colours(t("#000000", { fills: [half] })), "(#808080 on #ffffff)");
+  assert.equal(colours(t("#000000", { fills: [half, half] })), null);
+});
+
+test("the opacity of an outer layer fades an opaque card together with its text", () => {
+  // Black card with white text at 30% on a white page: the card turns light grey and the text stays white.
+  const card = frame("Card", { fills: [solid("#000000")] }, [t("#ffffff")]);
+  assert.equal(colours(frame("Disabled", { opacity: 0.3 }, [card])), "(#ffffff on #b3b3b3)");
+});
+
+test("the opacity of a filled layer does not count against its text twice", () => {
+  // At 60% the card is #666666 and white text stays white: 5.74:1.
+  assert.equal(colours(frame("Card", { opacity: 0.6, fills: [solid("#000000")] }, [t("#ffffff")])), null);
+});
+
+test("a gradient counts only when it shows through", () => {
+  const gradient = { type: "GRADIENT_LINEAR" };
+  const over = (fills: Parameters<typeof frame>[1]) => run(rule, [frame("F", fills, [t("#ffffff")])]).length;
+  assert.equal(over({ fills: [gradient, solid("#ffffff")] }), 1, "covered by an opaque fill");
+  assert.equal(over({ fills: [gradient, solid("#ffffff", { opacity: 0.5 })] }), 0, "under a translucent fill");
+  assert.equal(over({ fills: [solid("#ffffff"), { ...gradient, opacity: 0 }] }), 1, "fully transparent");
+});
+
+test("a gradient behind a faded opaque card is not judged", () => {
+  const card = frame("Card", { opacity: 0.5, fills: [solid("#ffffff")] }, [t("#ffffff")]);
+  assert.equal(run(rule, [frame("Hero", { fills: [{ type: "GRADIENT_LINEAR" }] }, [card])]).length, 0);
+});
