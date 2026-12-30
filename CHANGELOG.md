@@ -16,6 +16,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `low-contrast` applied the opacity of a layer to its text but not to an opaque card inside it, and counted it twice for text on the layer's own fill. Opacity now fades a layer together with its content, as Figma draws it.
 - Polygons were not recognised, because the REST API calls them `REGULAR_POLYGON` and the rules looked for `POLYGON`. A layer named "Polygon 1" passed `default-layer-names`, and an icon with a polygon in it was reported by `no-auto-layout`.
 - `off-grid-spacing` did not check the row and column gaps of a grid layout.
+- `raw-colors` reported the dashed outline Figma draws around every component set, and the colours of shapes inside a boolean group, which are never drawn.
 
 ## [0.1.0] - 2026-12-16
 

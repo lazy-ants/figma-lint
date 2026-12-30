@@ -76,3 +76,21 @@ test("checks nested layers", () => {
   const tree = frame("Card", {}, [frame("Inner", {}, [rect("Dot", { fills: [solid("#123456")] })])]);
   assert.deepEqual(run(rule, [tree]).map((f) => f.nodeName), ["Dot"]);
 });
+
+test("the shapes inside a boolean group are not checked, the group is", () => {
+  const part = rect("Part", { fills: [solid("#cccccc")], strokes: [solid("#000000")] });
+  const inner = node("BOOLEAN_OPERATION", "Inner", { fills: [solid("#cccccc")] }, [part]);
+  const glyph = node("BOOLEAN_OPERATION", "Glyph", { fills: [solid("#000000")] }, [inner]);
+  assert.deepEqual(run(rule, [frame("Icon", {}, [glyph, rect("Next", { fills: [solid("#123456")] })])]).map((f) => f.nodeName), ["Glyph", "Next"]);
+});
+
+test("the outline Figma draws around a component set is not checked", () => {
+  const outline = { strokes: [solid("#9747ff")] };
+  assert.equal(run(rule, [node("COMPONENT_SET", "Button", outline, [])]).length, 0);
+  assert.equal(run(rule, [node("COMPONENT", "Button", outline, [])]).length, 1);
+});
+
+test("the fill of a component set and the variants inside it are still checked", () => {
+  const set = node("COMPONENT_SET", "Button", { fills: [solid("#ffffff")] }, [node("COMPONENT", "State=Hover", { strokes: [solid("#000000")] }, [])]);
+  assert.deepEqual(run(rule, [set]).map((f) => f.nodeName), ["Button", "State=Hover"]);
+});
