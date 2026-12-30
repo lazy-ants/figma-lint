@@ -14,7 +14,7 @@ const flagged: [string, string][] = [
   ["ELLIPSE", "Ellipse 2"],
   ["LINE", "Line 1"],
   ["VECTOR", "Vector 7"],
-  ["POLYGON", "Polygon 1"],
+  ["REGULAR_POLYGON", "Polygon 1"],
   ["STAR", "Star 4"],
   ["COMPONENT", "Component 1"],
   ["BOOLEAN_OPERATION", "Union"],

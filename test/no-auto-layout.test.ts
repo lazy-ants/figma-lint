@@ -43,7 +43,7 @@ test("hidden children are not counted", () => {
 });
 
 test("a frame that only holds shapes is an icon and is skipped", () => {
-  const icon = frame("Icon", {}, [node("VECTOR", "v1"), node("VECTOR", "v2"), node("BOOLEAN_OPERATION", "b"), rect("r"), node("ELLIPSE", "e"), node("LINE", "l"), node("STAR", "s"), node("POLYGON", "p")]);
+  const icon = frame("Icon", {}, [node("VECTOR", "v1"), node("VECTOR", "v2"), node("BOOLEAN_OPERATION", "b"), rect("r"), node("ELLIPSE", "e"), node("LINE", "l"), node("STAR", "s"), node("REGULAR_POLYGON", "p")]);
   assert.equal(run(rule, [icon]).length, 0);
 });
 

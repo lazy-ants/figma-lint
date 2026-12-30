@@ -1,7 +1,7 @@
 import type { Rule } from "../rule.js";
 
 /** Shape layers. A frame holding only these is an icon or an illustration, not a layout. */
-const SHAPES = new Set(["VECTOR", "BOOLEAN_OPERATION", "RECTANGLE", "ELLIPSE", "LINE", "STAR", "POLYGON"]);
+const SHAPES = new Set(["VECTOR", "BOOLEAN_OPERATION", "RECTANGLE", "ELLIPSE", "LINE", "STAR", "REGULAR_POLYGON"]);
 
 export const noAutoLayout: Rule = {
   id: "no-auto-layout",

@@ -9,7 +9,7 @@ const DEFAULT_BASES: Record<string, string[]> = {
   ELLIPSE: ["Ellipse"],
   LINE: ["Line"],
   VECTOR: ["Vector"],
-  POLYGON: ["Polygon"],
+  REGULAR_POLYGON: ["Polygon"],
   STAR: ["Star"],
   COMPONENT: ["Component"],
   BOOLEAN_OPERATION: ["Union", "Subtract", "Intersect", "Exclude"],
