@@ -50,6 +50,9 @@ export interface FigmaNode {
   primaryAxisAlignItems?: string;
   itemSpacing?: number;
   counterAxisSpacing?: number;
+  /** Only with `layoutMode: "GRID"`. */
+  gridRowGap?: number;
+  gridColumnGap?: number;
   paddingLeft?: number;
   paddingRight?: number;
   paddingTop?: number;

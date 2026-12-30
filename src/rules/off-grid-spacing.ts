@@ -1,6 +1,6 @@
 import type { Rule } from "../rule.js";
 
-const PROPS = ["itemSpacing", "counterAxisSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom"] as const;
+const PROPS = ["itemSpacing", "counterAxisSpacing", "gridRowGap", "gridColumnGap", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom"] as const;
 const EPSILON = 0.001;
 
 export const offGridSpacing: Rule = {

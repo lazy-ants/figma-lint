@@ -26,6 +26,13 @@ for (const value of [1, 2, 3, 5, 6, 7, 10, 15, 18, 22, 30, 4.5, 0.5]) {
   });
 }
 
+for (const prop of ["gridRowGap", "gridColumnGap"]) {
+  test(`checks ${prop} of a grid layout`, () => {
+    assert.match(run(rule, [auto({ layoutMode: "GRID", [prop]: 13 })])[0]?.message ?? "", new RegExp(`${prop} 13`));
+    assert.equal(run(rule, [auto({ layoutMode: "GRID", [prop]: 16 })]).length, 0);
+  });
+}
+
 test("one finding lists every offending property", () => {
   const findings = run(rule, [auto({ itemSpacing: 5, paddingLeft: 7, paddingTop: 8 })]);
   assert.equal(findings.length, 1);
