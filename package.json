@@ -1,6 +1,6 @@
 {
   "name": "@lazy-ants/figma-lint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Design-quality linter for Figma files, with a CLI and a read-only MCP server",
   "license": "MIT",
   "author": "Lazy Ants",
