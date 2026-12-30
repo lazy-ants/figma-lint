@@ -17,6 +17,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Polygons were not recognised, because the REST API calls them `REGULAR_POLYGON` and the rules looked for `POLYGON`. A layer named "Polygon 1" passed `default-layer-names`, and an icon with a polygon in it was reported by `no-auto-layout`.
 - `off-grid-spacing` did not check the row and column gaps of a grid layout.
 - `raw-colors` reported the dashed outline Figma draws around every component set, and the colours of shapes inside a boolean group, which are never drawn.
+- `tiny-text` and `low-contrast` looked only at the main style of a text layer, so an 8px or nearly white part inside a normal text passed. Every part with its own size or colour is judged now, and the worst one is reported.
 
 ## [0.1.0] - 2026-12-16
 

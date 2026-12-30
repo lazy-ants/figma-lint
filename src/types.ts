@@ -29,6 +29,8 @@ export interface FigmaTypeStyle {
   fontFamily?: string;
   fontWeight?: number;
   fontSize?: number;
+  /** Only in `styleOverrideTable`: the paints of the characters that use the style. */
+  fills?: FigmaPaint[];
 }
 
 export type BoundVariables = Record<string, VariableAlias | VariableAlias[] | undefined>;
@@ -59,6 +61,9 @@ export interface FigmaNode {
   paddingBottom?: number;
   characters?: string;
   style?: FigmaTypeStyle;
+  /** One style id per character; 0 is the default style. May be shorter than the text. */
+  characterStyleOverrides?: number[];
+  styleOverrideTable?: Record<string, FigmaTypeStyle>;
   /** Only on CANVAS (page) nodes. */
   backgroundColor?: FigmaColor;
 }

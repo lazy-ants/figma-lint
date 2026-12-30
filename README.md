@@ -191,6 +191,7 @@ Please read these before you rely on it.
 
 - **Tested on hand-made fixtures only.** The 650+ tests use files written by hand to follow the documented shape of the REST API response. The tool has **not** been run against a live Figma file, and the MCP server has **not** been tried with a live MCP client. The MCP protocol layer is tested with simulated messages and a real child process over stdio. If a real file or client behaves differently, please open an issue with the details.
 - **Contrast looks at ancestors only.** The background is built from the solid fills of a text layer's parents, over the page background. A rectangle placed *behind* the text as a sibling is not seen, and text over a gradient or image is not judged. The rule stays silent when it cannot know the background, so a clean result is not proof of accessibility.
+- **Parts of a text layer** with their own size or colour are judged by `tiny-text` and `low-contrast`. `raw-colors` and `unstyled-text` look at the main style of the layer only.
 - **Blending is done on sRGB values**, the way design tools do it. Blend modes other than normal, and effects such as shadows, are ignored.
 - **Styles and variables are checked by reference, not by value.** A layer with a style or a bound variable counts as tokenised. The tool does not check that the style is the right one, or that it still exists in the library.
 - **Instances are checked as they appear in the response.** Overrides that the API does not send are not seen.

@@ -1,5 +1,6 @@
 import { type Rgb, contrastRatio, toHex } from "../color.js";
 import type { Rule } from "../rule.js";
+import { textParts } from "../text-parts.js";
 import { ancestors } from "../traverse.js";
 import type { Visit } from "../traverse.js";
 import type { FigmaPaint } from "../types.js";
@@ -80,6 +81,7 @@ export const lowContrast: Rule = {
     "Flags a text layer whose contrast ratio against its background is below `minRatio` (4.5 by default, the WCAG AA level for normal text).",
     "Large text (24px and up, or 18.66px and up when bold) only needs `minRatioLarge` (3 by default).",
     "The text colour is built from its solid fills, including paint and layer opacity. The background is built from the solid fills of the ancestors, composited over the page background. A layer's opacity fades its content and its fill together.",
+    "When parts of one text layer have their own colour or size, each part is judged and the worst one is reported.",
     "Not checked: text over gradients and images, and shapes that sit behind the text as siblings instead of parents. The rule is silent when it cannot know the background.",
     "Fix: darken the text, lighten the background, or enlarge the text.",
   ].join("\n"),
@@ -91,22 +93,24 @@ export const lowContrast: Rule = {
     const { node } = visit;
     if (node.type !== "TEXT") return;
     if (node.characters !== undefined && node.characters.trim() === "") return;
-    if (!node.fills?.some((paint) => paint.visible !== false)) return;
-    const glyph = underFills(CLEAR, node.fills);
     const background = backgroundOf(visit);
-    if (!glyph || !background) return;
-    const foreground = onScreen(visit, fade(glyph, node.opacity));
-    if (!foreground) return;
-    const fontSize = node.style?.fontSize ?? 16;
-    const large = isLargeText(fontSize, node.style?.fontWeight ?? 400);
-    const required = large ? (ctx.options["minRatioLarge"] as number) : (ctx.options["minRatio"] as number);
-    const ratio = contrastRatio(foreground, background);
-    if (ratio < required) {
-      const shown = (Math.floor(ratio * 100) / 100).toFixed(2);
-      ctx.report(
-        visit,
-        `Text "${node.name}" has contrast ${shown}:1 (${toHex(foreground)} on ${toHex(background)}); ${large ? "large text" : "text"} needs ${required}:1.`,
-      );
+    if (!background) return;
+    let worst: { ratio: number; required: number; foreground: Rgb; large: boolean; partial: boolean } | undefined;
+    for (const part of textParts(node)) {
+      if (!part.fills?.some((paint) => paint.visible !== false)) continue;
+      const glyph = underFills(CLEAR, part.fills);
+      const foreground = glyph && onScreen(visit, fade(glyph, node.opacity));
+      if (!foreground) continue;
+      const large = isLargeText(part.fontSize ?? 16, part.fontWeight ?? 400);
+      const required = ctx.options[large ? "minRatioLarge" : "minRatio"] as number;
+      const ratio = contrastRatio(foreground, background);
+      if (ratio < required && (!worst || ratio / required < worst.ratio / worst.required)) worst = { ratio, required, foreground, large, partial: part.partial };
     }
+    if (!worst) return;
+    const shown = (Math.floor(worst.ratio * 100) / 100).toFixed(2);
+    ctx.report(
+      visit,
+      `Text "${node.name}" has ${worst.partial ? "a part with " : ""}contrast ${shown}:1 (${toHex(worst.foreground)} on ${toHex(background)}); ${worst.large ? "large text" : "text"} needs ${worst.required}:1.`,
+    );
   },
 };
