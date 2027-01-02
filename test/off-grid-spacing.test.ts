@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { offGridSpacing as rule } from "../src/rules/off-grid-spacing.js";
-import { frame } from "./helpers.js";
+import { frame, rect } from "./helpers.js";
 import { run, withOptions } from "./rule-helpers.js";
 
-const auto = (props: Record<string, unknown>) => frame("Box", { layoutMode: "VERTICAL", ...props } as never);
+const auto = (props: Record<string, unknown>) => frame("Box", { layoutMode: "VERTICAL", ...props } as never, [rect("A"), rect("B")]);
 
 for (const prop of ["itemSpacing", "counterAxisSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom"]) {
   test(`flags an off-grid ${prop}`, () => {
@@ -86,6 +86,35 @@ test("ignores missing and non-numeric values", () => {
 
 test("checks nested frames", () => {
   const tree = auto({ itemSpacing: 8 });
-  tree.children = [auto({ itemSpacing: 9 })];
+  tree.children?.push(auto({ itemSpacing: 9 }));
   assert.equal(run(rule, [tree]).length, 1);
+});
+
+for (const prop of ["itemSpacing", "counterAxisSpacing"]) {
+  test(`${prop} counts only between two children in the flow`, () => {
+    const withChildren = (...children: ReturnType<typeof rect>[]) => run(rule, [{ ...auto({ [prop]: 10 }), children }]).length;
+    assert.equal(withChildren(), 0);
+    assert.equal(withChildren(rect("A")), 0);
+    assert.equal(withChildren(rect("A"), rect("Off", { visible: false })), 0);
+    assert.equal(withChildren(rect("A"), rect("Badge", { layoutPositioning: "ABSOLUTE" })), 0);
+    assert.equal(withChildren(rect("A"), rect("Off", { visible: false }), rect("B", { layoutPositioning: "AUTO" })), 1);
+  });
+}
+
+test("the padding around a single child is still checked", () => {
+  const [found, ...others] = run(rule, [{ ...auto({ itemSpacing: 10, paddingLeft: 10 }), children: [rect("A")] }]);
+  assert.equal(others.length, 0);
+  assert.match(found?.message ?? "", /grid: paddingLeft 10\.$/);
+});
+
+test("skips the gap between wrapped rows that Space between computes", () => {
+  assert.equal(run(rule, [auto({ counterAxisSpacing: 13, counterAxisAlignContent: "SPACE_BETWEEN" })]).length, 0);
+  assert.equal(run(rule, [auto({ counterAxisSpacing: 13, counterAxisAlignContent: "AUTO" })]).length, 1);
+});
+
+test("a grid gap counts when there are two tracks, whatever they hold", () => {
+  const grid = (props: Record<string, unknown>) => run(rule, [{ ...auto({ layoutMode: "GRID", ...props }), children: [rect("A")] }]).length;
+  assert.equal(grid({ gridRowGap: 13, gridRowCount: 1, gridColumnCount: 3 }), 0);
+  assert.equal(grid({ gridColumnGap: 13, gridRowCount: 1, gridColumnCount: 3 }), 1);
+  assert.equal(grid({ gridColumnGap: 13, gridRowCount: 2, gridColumnCount: 1 }), 0);
 });

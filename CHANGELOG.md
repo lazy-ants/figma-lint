@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2027-01-02
+
+### Fixed
+
+- `off-grid-spacing` reported gaps that separate nothing. Figma keeps the gap of a frame with one child, so a button with only a label in it was flagged for a value nobody can see. A gap now counts only between two visible children in the flow, and a row or column gap of a grid only with two rows or columns.
+- `off-grid-spacing` reported the space between wrapped rows also when Space between computes it.
+
 ## [0.2.0] - 2026-12-30
 
 This version finds more than 0.1.0, so a check that passed before can fail. `--write-baseline` records what is already there.

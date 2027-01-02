@@ -26,7 +26,7 @@
           },
           {
             "id": "1:6", "name": "Summary", "type": "FRAME",
-            "layoutMode": "VERTICAL", "itemSpacing": 13, "paddingLeft": 16, "paddingRight": 16, "paddingTop": 16, "paddingBottom": 16,
+            "layoutMode": "VERTICAL", "itemSpacing": 8, "paddingLeft": 16, "paddingRight": 16, "paddingTop": 13, "paddingBottom": 16,
             "children": [
               { "id": "1:7", "name": "Total", "type": "TEXT", "characters": "Total", "style": { "fontSize": 16, "fontWeight": 700 }, "styles": { "text": "S:2" }, "fills": [{ "type": "SOLID", "color": { "r": 0, "g": 0, "b": 0, "a": 1 }, "boundVariables": { "color": { "type": "VARIABLE_ALIAS", "id": "VariableID:1:1" } } }] }
             ]

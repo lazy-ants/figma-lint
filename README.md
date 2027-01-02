@@ -104,7 +104,7 @@ A finding is identified by its rule and node id, so renaming or moving a layer d
 | `low-contrast` | error | Text below WCAG 2.x contrast: 4.5:1, or 3:1 for large text. Accounts for stacked fills, layer opacity and translucent backgrounds. |
 | `default-layer-names` | warn | Layers still named `Frame 12`, `Rectangle 3`, `Group 5` and so on. |
 | `no-auto-layout` | warn | Frames with two or more children and no auto layout. |
-| `off-grid-spacing` | warn | Gap or padding that is not a multiple of 4. |
+| `off-grid-spacing` | warn | Gap or padding that is not a multiple of 4. A gap with nothing to separate is not checked. |
 | `raw-colors` | warn | Solid fills and strokes with no colour style and no variable. |
 | `unstyled-text` | warn | Text with no text style and no typography variable. |
 | `tiny-text` | warn | Text below 12px. |
@@ -189,9 +189,9 @@ console.log(formatMarkdown(result, { fileName: file.name }));
 
 Please read these before you rely on it.
 
-- **Tested on hand-made fixtures only.** The 650+ tests use files written by hand to follow the documented shape of the REST API response. The tool has **not** been run against a live Figma file, and the MCP server has **not** been tried with a live MCP client. The MCP protocol layer is tested with simulated messages and a real child process over stdio. If a real file or client behaves differently, please open an issue with the details.
+- **Tested on hand-made fixtures only.** The 670+ tests use files written by hand to follow the documented shape of the REST API response. The tool has **not** been run against a live Figma file, and the MCP server has **not** been tried with a live MCP client. The MCP protocol layer is tested with simulated messages and a real child process over stdio. If a real file or client behaves differently, please open an issue with the details.
 - **Contrast looks at ancestors only.** The background is built from the solid fills of a text layer's parents, over the page background. A rectangle placed *behind* the text as a sibling is not seen, and text over a gradient or image is not judged. The rule stays silent when it cannot know the background, so a clean result is not proof of accessibility.
-- **Parts of a text layer** with their own size or colour are judged by `tiny-text` and `low-contrast`. `raw-colors` and `unstyled-text` look at the main style of the layer only.
+- **Parts of a text layer** with their own size or colour are judged by `tiny-text` and `low-contrast`. `raw-colors` and `unstyled-text` look at the main style of the layer only, because the API does not say which shared style a part uses.
 - **Blending is done on sRGB values**, the way design tools do it. Blend modes other than normal, and effects such as shadows, are ignored.
 - **Styles and variables are checked by reference, not by value.** A layer with a style or a bound variable counts as tokenised. The tool does not check that the style is the right one, or that it still exists in the library.
 - **Instances are checked as they appear in the response.** Overrides that the API does not send are not seen.

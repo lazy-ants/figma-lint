@@ -52,9 +52,13 @@ export interface FigmaNode {
   primaryAxisAlignItems?: string;
   itemSpacing?: number;
   counterAxisSpacing?: number;
+  /** Only with `layoutWrap: "WRAP"`. */
+  counterAxisAlignContent?: string;
   /** Only with `layoutMode: "GRID"`. */
   gridRowGap?: number;
   gridColumnGap?: number;
+  gridRowCount?: number;
+  gridColumnCount?: number;
   paddingLeft?: number;
   paddingRight?: number;
   paddingTop?: number;
